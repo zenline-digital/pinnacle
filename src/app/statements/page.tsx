@@ -26,6 +26,24 @@ function StatementsInner() {
   const [detail, setDetail] = useState<{ statement: Statement; transactions: Tx[] } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+
+  function togglePick(id: string) {
+    setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+  }
+
+  async function deleteSelected() {
+    if (!picked.length) return;
+    if (!window.confirm(`Delete ${picked.length} statement(s) and all their transactions? This cannot be undone.`)) return;
+    setDeleting(true); setError('');
+    const res = await fetch('/api/statements', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ statement_ids: picked }) });
+    const d = await res.json();
+    setDeleting(false);
+    if (!d.ok) { setError(d.error || 'Delete failed'); return; }
+    setList(l => l.filter(x => !picked.includes(x.id)));
+    setPicked([]);
+  }
 
   useEffect(() => {
     fetch('/api/statements')
@@ -61,24 +79,42 @@ function StatementsInner() {
         {!selected && (
           loading ? <p className="text-white/50">Loading…</p> :
           list.length === 0 ? <p className="text-white/50">No statements yet. Upload one from the Accounts page.</p> :
-          <div className="space-y-2">
-            {list.map(s => (
-              <button key={s.id} onClick={() => setSelected(s.id)}
-                className="w-full text-left rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.account_color }} />
-                    <span className="font-medium text-white truncate">{s.file_name}</span>
-                  </div>
-                  <div className="text-xs text-white/50 mt-1">{s.account_name} · {fmtDate(s.date_range_from)} – {fmtDate(s.date_range_to)}</div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-sm text-white">{s.transaction_count} transactions</div>
-                  <div className="text-xs text-white/50">{s.parsed_status}</div>
-                </div>
+          <>
+            <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+              <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
+                <input type="checkbox" className="w-4 h-4"
+                  checked={picked.length === list.length}
+                  onChange={e => setPicked(e.target.checked ? list.map(x => x.id) : [])} />
+                Select all ({list.length})
+              </label>
+              <button onClick={deleteSelected} disabled={!picked.length || deleting}
+                className="rounded-lg px-3 py-2 text-sm font-medium bg-red-500/15 text-red-300 border border-red-500/30 disabled:opacity-40 disabled:cursor-not-allowed">
+                {deleting ? 'Deleting…' : `Delete selected (${picked.length})`}
               </button>
-            ))}
-          </div>
+            </div>
+            <div className="space-y-2">
+              {list.map(s => (
+                <div key={s.id} className="flex items-center gap-3">
+                  <input type="checkbox" className="w-4 h-4 shrink-0" aria-label={`Select ${s.file_name}`}
+                    checked={picked.includes(s.id)} onChange={() => togglePick(s.id)} />
+                  <button onClick={() => setSelected(s.id)}
+                    className="flex-1 min-w-0 text-left rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.account_color }} />
+                        <span className="font-medium text-white truncate">{s.file_name}</span>
+                      </div>
+                      <div className="text-xs text-white/50 mt-1">{s.account_name} · {fmtDate(s.date_range_from)} – {fmtDate(s.date_range_to)}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-sm text-white">{s.transaction_count} transactions</div>
+                      <div className="text-xs text-white/50">{s.parsed_status}</div>
+                    </div>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
         )}
 
         {selected && (

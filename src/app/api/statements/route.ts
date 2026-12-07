@@ -153,7 +153,12 @@ export async function GET(req: NextRequest) {
 }
 export async function DELETE(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({error:'Unauthorized'},{status:401});
-  const {statement_id}=await req.json(); if (!statement_id) return NextResponse.json({error:'Missing id'},{status:400});
-  const tx=await sql`DELETE FROM transactions WHERE statement_id=${statement_id}`; await sql`DELETE FROM bank_statements WHERE id=${statement_id}`;
-  return NextResponse.json({ok:true,transactions_deleted:tx.rowCount});
+  const body = await req.json();
+  const ids: string[] = Array.isArray(body.statement_ids) ? body.statement_ids : (body.statement_id ? [body.statement_id] : []);
+  if (!ids.length) return NextResponse.json({error:'Missing id'},{status:400});
+  const json = JSON.stringify(ids);
+  const tx = await sql`DELETE FROM transactions WHERE statement_id::text IN (SELECT value FROM json_array_elements_text(${json}::json))`;
+  await sql`DELETE FROM bank_statement_files WHERE statement_id::text IN (SELECT value FROM json_array_elements_text(${json}::json))`;
+  const st = await sql`DELETE FROM bank_statements WHERE id::text IN (SELECT value FROM json_array_elements_text(${json}::json))`;
+  return NextResponse.json({ok:true,transactions_deleted:tx.rowCount,statements_deleted:st.rowCount});
 }
