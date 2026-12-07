@@ -141,7 +141,8 @@ function parseENBDCreditCard(lines: string[]): ParsedTx[] {
 
 function parseEmiratesIslamicCard(lines: string[]): ParsedTx[] {
   const transactions: ParsedTx[] = [];
-  const re = /^(\d{2}\s+[A-Z]{3})\s+\d{2}\s+[A-Z]{3}\s+(.+?)\s+([\d,]+\.\d{2})(CR)?$/i;
+  const re = /^\d{2}\s+[A-Z]{3}\s+(\d{2}\s+[A-Z]{3})\s+(.+?)\s+([\d,]+\.\d{2})(CR)?$/i;
+  const period = statementEnd(lines);
   const re2 = /(\d{2}\s+[A-Z]{3})/;
   for (const line of lines) {
     const match = line.match(re);
@@ -151,7 +152,7 @@ function parseEmiratesIslamicCard(lines: string[]): ParsedTx[] {
       if (amount <= 0) continue;
       const type: 'credit' | 'debit' = cr === 'CR' ? 'credit' : 'debit';
       const { category, isFixed } = categorizeTransaction(description.trim(), type);
-      transactions.push({ date: formatDateShortMonth(txDate), description: description.trim().substring(0, 200), raw_description: line, amount, type, category, is_fixed: isFixed, reference: '' });
+      transactions.push({ date: formatDateShortMonth(txDate, period), description: description.trim().substring(0, 200), raw_description: line, amount, type, category, is_fixed: isFixed, reference: '' });
       continue;
     }
     if (!re2.test(line)) continue;
@@ -165,7 +166,7 @@ function parseEmiratesIslamicCard(lines: string[]): ParsedTx[] {
     const desc = cleanDesc(line.replace(/\d{2}\s+[A-Z]{3}/gi, '').replace(/[\d,]+\.\d{2}(CR)?/g, '')) || 'Transaction';
     if (desc.length < 3) continue;
     const { category, isFixed } = categorizeTransaction(desc, type);
-    transactions.push({ date: formatDateShortMonth(dateMatch[1]), description: desc.substring(0, 200), raw_description: line, amount, type, category, is_fixed: isFixed, reference: '' });
+    transactions.push({ date: formatDateShortMonth(dateMatch[1], period), description: desc.substring(0, 200), raw_description: line, amount, type, category, is_fixed: isFixed, reference: '' });
   }
   return transactions;
 }
@@ -220,8 +221,28 @@ function formatDate(dateStr: string): string {
   return dateStr;
 }
 
-function formatDateShortMonth(dateStr: string): string {
+function formatDateShortMonth(dateStr: string, period?: { year: number; month: number }): string {
   const m = dateStr.match(/(\d{2})\s+([A-Za-z]{3})(?:\s+(\d{4}))?/);
-  if (m) { const months: Record<string, string> = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' }; return `${m[3] || new Date().getFullYear()}-${months[m[2].toUpperCase()] || '01'}-${m[1]}`; }
+  if (m) {
+    const months: Record<string, string> = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
+    const mm = months[m[2].toUpperCase()] || '01';
+    // No year on the row: a month after the statement's end month belongs to the previous year (e.g. 29 DEC on a JAN statement).
+    let year: number | undefined = m[3] ? Number(m[3]) : undefined;
+    if (!year && period) year = Number(mm) <= period.month ? period.year : period.year - 1;
+    return `${year || new Date().getFullYear()}-${mm}-${m[1]}`;
+  }
   return dateStr;
+}
+
+// Statement end month/year from a line such as "To: 31st Dec 2025".
+function statementEnd(lines: string[]): { year: number; month: number } | undefined {
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  let found: { year: number; month: number } | undefined;
+  for (const line of lines) {
+    for (const m of line.matchAll(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\s+(\d{4})/g)) {
+      const idx = MONTHS.indexOf(m[2].toUpperCase());
+      if (idx >= 0) found = { year: Number(m[3]), month: idx + 1 };
+    }
+  }
+  return found;
 }
