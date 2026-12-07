@@ -75,14 +75,14 @@ except Exception as e:
 export async function POST(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const contentType = req.headers.get('content-type') || '';
-  let pdfText: string|null=null, csvText: string|null=null, fileName='unknown', fileSize=0, accountId='', bankName='';
+  let fileBuffer: Buffer|null=null; let pdfText: string|null=null, csvText: string|null=null, fileName='unknown', fileSize=0, accountId='', bankName='';
   if (contentType.includes('application/json')) {
-    const b = await req.json(); pdfText=b.pdf_text||null; fileName=b.file_name||'statement.pdf'; fileSize=b.file_size||0; accountId=b.account_id||''; bankName=b.bank_name||'';
+    const b = await req.json(); pdfText=b.pdf_text||null; if (b.file_base64) fileBuffer=Buffer.from(b.file_base64,'base64'); fileName=b.file_name||'statement.pdf'; fileSize=b.file_size||0; accountId=b.account_id||''; bankName=b.bank_name||'';
   } else {
     const fd = await req.formData(); const file=fd.get('file') as File;
     if (!file) return NextResponse.json({ok:false,error:'No file'},{status:400});
     fileName=file.name; fileSize=file.size; accountId=fd.get('account_id') as string||''; bankName=fd.get('bank_name') as string||'';
-    const buffer = Buffer.from(await file.arrayBuffer());
+    const buffer = Buffer.from(await file.arrayBuffer()); fileBuffer=buffer;
     const isCSV = fileName.toLowerCase().endsWith('.csv');
     if (isCSV) {
       csvText = new TextDecoder().decode(buffer);
@@ -116,6 +116,8 @@ export async function POST(req: NextRequest) {
     const dates=transactions.map((t:any)=>t.date).sort(); const dateFrom=dates[0]||null; const dateTo=dates[dates.length-1]||null;
     const stmt=await sql`INSERT INTO bank_statements (account_id,file_name,file_size,parsed_status,date_range_from,date_range_to) VALUES (${accountId},${fileName},${fileSize},'processing',${dateFrom},${dateTo}) RETURNING id`;
     const statementId=stmt.rows[0].id;
+    await sql`CREATE TABLE IF NOT EXISTS bank_statement_files (statement_id UUID PRIMARY KEY REFERENCES bank_statements(id) ON DELETE CASCADE, file_name VARCHAR(500), mime_type VARCHAR(100), data BYTEA NOT NULL, created_at TIMESTAMP DEFAULT NOW())`;
+    if (fileBuffer) await sql`INSERT INTO bank_statement_files (statement_id,file_name,mime_type,data) VALUES (${statementId},${fileName},${fileName.toLowerCase().endsWith('.csv')?'text/csv':'application/pdf'},decode(${fileBuffer.toString('base64')},'base64'))`;
     let existingSet=new Set<string>();
     if (dateFrom&&dateTo) { const ex=await sql`SELECT date::text,amount,type,LEFT(LOWER(description),40) as desc_fp FROM transactions WHERE account_id=${accountId} AND date BETWEEN ${dateFrom}::date AND ${dateTo}::date`; ex.rows.forEach((r:any)=>existingSet.add(`${r.date?.toString().substring(0,10)}|${r.amount}|${r.type}|${r.desc_fp}`)); }
     const newTxs=transactions.filter((tx:any)=>!existingSet.has(`${tx.date}|${tx.amount}|${tx.type}|${(tx.description||'').substring(0,40).toLowerCase()}`));
@@ -144,7 +146,7 @@ export async function GET(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({error:'Unauthorized'},{status:401});
   const accountId=new URL(req.url).searchParams.get('account_id');
   if (accountId) { const r=await sql`SELECT s.*,COUNT(t.id) as actual_count FROM bank_statements s LEFT JOIN transactions t ON t.statement_id=s.id WHERE s.account_id=${accountId} GROUP BY s.id ORDER BY s.upload_date DESC`; return NextResponse.json(r.rows); }
-  const r=await sql`SELECT s.*,a.name as account_name,a.bank_name,a.color as account_color FROM bank_statements s JOIN bank_accounts a ON a.id=s.account_id ORDER BY s.upload_date DESC LIMIT 50`;
+  const r=await sql`SELECT s.*,a.name as account_name,a.bank_name,a.color as account_color,EXISTS(SELECT 1 FROM bank_statement_files f WHERE f.statement_id=s.id) AS has_file FROM bank_statements s JOIN bank_accounts a ON a.id=s.account_id ORDER BY s.upload_date DESC LIMIT 50`;
   return NextResponse.json(r.rows);
 }
 export async function DELETE(req: NextRequest) {

@@ -80,7 +80,7 @@ export default function SmartUpload({ onSuccess, buttonLabel = '+ Upload Stateme
       const res = await fetch('/api/statements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pdf_text: pdfText, file_name: file.name, file_size: file.size, auto_detect: true }),
+        body: JSON.stringify({ pdf_text: pdfText, file_name: file.name, file_size: file.size, auto_detect: true, file_base64: await toBase64(file) }),
       });
       const text = await res.text();
       if (!text) return { ok: false, error: 'Server returned empty response' };
@@ -204,4 +204,11 @@ export default function SmartUpload({ onSuccess, buttonLabel = '+ Upload Stateme
       )}
     </>
   );
+}
+
+async function toBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }

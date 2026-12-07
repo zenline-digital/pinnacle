@@ -7,6 +7,7 @@ import type { Currency } from '@/types';
 const NAV = [
   { href: '/dashboard', icon: '⬡', label: 'Dashboard' },
   { href: '/accounts', icon: '🏦', label: 'Accounts' },
+  { href: '/statements', icon: '🧾', label: 'Statements' },
   { href: '/transactions', icon: '↕', label: 'Transactions' },
   { href: '/analysis', icon: '📊', label: 'Analysis' },
   { href: '/goals', icon: '🎯', label: 'Life Goals' },
