@@ -4,19 +4,24 @@ import { getSession } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/categorize';
 import { ensureRulesTable, merchantKey } from '@/lib/rules';
 
-// Transactions in a category (default Uncategorized), optionally for one month.
+// Transactions in one category (default Uncategorized, or category=all), optionally for one month.
 export async function GET(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const sp = new URL(req.url).searchParams;
   const category = sp.get('category') || 'Uncategorized';
   const month = sp.get('month');
+  const all = category === 'all';
   const rows = month
-    ? await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions WHERE category=${category} AND to_char(date,'YYYY-MM')=${month} ORDER BY date DESC`
-    : await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions WHERE category=${category} ORDER BY date DESC LIMIT 500`;
+    ? (all
+        ? await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions WHERE to_char(date,'YYYY-MM')=${month} ORDER BY date DESC LIMIT 1000`
+        : await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions WHERE category=${category} AND to_char(date,'YYYY-MM')=${month} ORDER BY date DESC LIMIT 1000`)
+    : (all
+        ? await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions ORDER BY date DESC LIMIT 1000`
+        : await sql`SELECT id, date::text AS date, description, amount, type, category FROM transactions WHERE category=${category} ORDER BY date DESC LIMIT 500`);
   return NextResponse.json({ transactions: rows.rows, categories: Object.keys(CATEGORIES) });
 }
 
-// Sets the real category for one transaction. With apply_to_similar, the same merchant
+// Sets the category for one transaction. With apply_to_similar, the same merchant
 // is updated everywhere and a rule is saved so future uploads map it the same way.
 export async function POST(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

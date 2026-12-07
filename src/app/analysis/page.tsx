@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import AppShell from '@/components/layout/AppShell';
 import { CurrencyProvider, useCurrency } from '@/components/CurrencyProvider';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { monthLabel } from '@/lib/months';
 
 const COLORS = ['#c9a84c','#ef4444','#22c55e','#3b82f6','#8b5cf6','#f59e0b','#06b6d4','#ec4899','#84cc16'];
 
@@ -79,7 +80,7 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
       {loading ? (
         <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>Nothing uncategorized{month ? ` in ${month}` : ''}.</p>
+        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>Nothing uncategorized{month ? ` in ${monthLabel(month)}` : ''}.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -164,7 +165,7 @@ function AnalysisContent() {
           <div className="flex gap-2">
             <select value={month} onChange={e => setMonth(e.target.value)} className="text-sm px-3 py-2 rounded-xl" style={{ background: '#1a1a28', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
               <option value="">Last 3 months</option>
-              {(data?.monthly || []).map((m: any) => <option key={m.month} value={m.month}>{m.month}</option>)}
+              {(data?.monthly || []).map((m: any) => <option key={m.month} value={m.month}>{monthLabel(m.month)}</option>)}
             </select>
             {[3, 6, 12].map(m => (
               <button key={m} onClick={() => setMonths(m)}

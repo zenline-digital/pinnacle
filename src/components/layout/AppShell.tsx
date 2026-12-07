@@ -10,6 +10,7 @@ const NAV = [
   { href: '/statements', icon: '🧾', label: 'Statements' },
   { href: '/transactions', icon: '↕', label: 'Transactions' },
   { href: '/analysis', icon: '📊', label: 'Analysis' },
+  { href: '/categories', icon: '🏷️', label: 'Categories' },
   { href: '/goals', icon: '🎯', label: 'Life Goals' },
   { href: '/calendar', icon: '📅', label: 'Payments' },
   { href: '/investments', icon: '🇮🇳', label: 'Investments' },
