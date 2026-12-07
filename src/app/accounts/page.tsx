@@ -104,34 +104,56 @@ function AccountsContent() {
     loadAccounts();
   }
 
+  async function uploadOne(file: File, accountId: string, bankName: string): Promise<any> {
+    let res: Response;
+    if (file.name.toLowerCase().endsWith('.csv')) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('account_id', accountId);
+      fd.append('bank_name', bankName);
+      res = await fetch('/api/statements', { method: 'POST', body: fd });
+    } else {
+      const pdfText = await extractPDFText(file);
+      if (!pdfText || pdfText.trim().length < 50) throw new Error('Could not read PDF. Only digital bank statements are supported.');
+      res = await fetch('/api/statements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pdf_text: pdfText, file_name: file.name, file_size: file.size, account_id: accountId, bank_name: bankName, file_base64: await toBase64(file) }),
+      });
+    }
+    return res.json();
+  }
+
   async function handleUpload(accountId: string, bankName: string) {
-    const file = fileRef.current?.files?.[0];
-    if (!file) return;
+    const files = Array.from(fileRef.current?.files ?? []);
+    if (files.length === 0) return;
     setUploading(true);
     setUploadResult(null);
 
-    try {
-      let res: Response;
-      if (file.name.toLowerCase().endsWith('.csv')) {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('account_id', accountId);
-        fd.append('bank_name', bankName);
-        res = await fetch('/api/statements', { method: 'POST', body: fd });
-      } else {
-        const pdfText = await extractPDFText(file);
-        if (!pdfText || pdfText.trim().length < 50) throw new Error('Could not read PDF. Only digital bank statements are supported.');
-        res = await fetch('/api/statements', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pdf_text: pdfText, file_name: file.name, file_size: file.size, account_id: accountId, bank_name: bankName, file_base64: await toBase64(file) }),
-        });
+    const totals = { parsed: 0, inserted: 0, skipped: 0 };
+    const problems: string[] = [];
+    let saved = 0;
+    // Files go one after another so each statement is saved before the next starts.
+    for (const file of files) {
+      try {
+        const data = await uploadOne(file, accountId, bankName);
+        if (data.ok) {
+          saved++;
+          totals.parsed += data.parsed || 0;
+          totals.inserted += data.inserted || 0;
+          totals.skipped += data.skipped || 0;
+        } else {
+          problems.push(`${file.name}: ${data.error}`);
+        }
+      } catch (err: any) {
+        problems.push(`${file.name}: ${err.message || 'Upload failed'}`);
       }
-      const data = await res.json();
-      setUploadResult(data);
-      if (data.ok) loadAccounts();
-    } catch (err: any) {
-      setUploadResult({ ok: false, error: err.message || 'Upload failed' });
+    }
+    if (saved > 0) loadAccounts();
+    if (problems.length === 0) {
+      setUploadResult({ ok: true, ...totals, files: files.length });
+    } else {
+      setUploadResult({ ok: false, error: `${saved} of ${files.length} files saved. Failed: ${problems.join('; ')}` });
     }
     setUploading(false);
   }
@@ -298,7 +320,7 @@ function AccountsContent() {
             </p>
             <div>
               <label>Select File (PDF or CSV)</label>
-              <input ref={fileRef} type="file" accept=".pdf,.csv" />
+              <input ref={fileRef} type="file" accept=".pdf,.csv" multiple />
             </div>
             {uploadResult && (
               <div className={`p-3 rounded-xl text-sm ${uploadResult.ok ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
