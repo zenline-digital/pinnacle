@@ -78,7 +78,24 @@ function parseDIBStatement(lines: string[]): ParsedTx[] {
   return transactions;
 }
 
+function parseCBDCardStatement(lines: string[]): ParsedTx[] {
+  const transactions: ParsedTx[] = [];
+  for (const line of lines) {
+    const m = line.match(/^(\d{2}-\d{2}-\d{4}) (\d{2}-\d{2}-\d{4}) (.+?) ([\d,]+\.\d{2})( CR)?$/);
+    if (!m) continue;
+    const amount = parseFloat(m[4].replace(/,/g, ''));
+    if (amount <= 0) continue;
+    const type: 'credit' | 'debit' = m[5] ? 'credit' : 'debit';
+    const desc = cleanDesc(m[3]) || 'Transaction';
+    const { category, isFixed } = categorizeTransaction(desc, type);
+    transactions.push({ date: formatDate(m[1]), description: desc.substring(0, 200), raw_description: line, amount, type, category, is_fixed: isFixed, reference: '' });
+  }
+  return transactions;
+}
+
 function parseCBDStatement(lines: string[]): ParsedTx[] {
+  const cardRows = parseCBDCardStatement(lines);
+  if (cardRows.length > 0) return cardRows;
   const transactions: ParsedTx[] = [];
   for (const line of lines) {
     if (!/\d{2}\/\d{2}\/\d{4}/.test(line)) continue;
@@ -195,6 +212,8 @@ function cleanDesc(raw: string): string {
 function formatDate(dateStr: string): string {
   const dib = dateStr.match(/(\d{2})-([A-Za-z]{3})-(\d{4})/);
   if (dib) { const m: Record<string, string> = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }; return `${dib[3]}-${m[dib[2]] || '01'}-${dib[1]}`; }
+  const dashDate = dateStr.match(/(\d{2})-(\d{2})-(\d{4})/);
+  if (dashDate) return `${dashDate[3]}-${dashDate[2]}-${dashDate[1]}`;
   const slash = dateStr.match(/(\d{2})\/(\d{2})\/(\d{4})/);
   if (slash) return `${slash[3]}-${slash[2]}-${slash[1]}`;
   if (/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return dateStr.substring(0, 10);
