@@ -23,6 +23,14 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
   }
   useEffect(() => { load(); }, [month]);
 
+  // Automatic: when the page opens, uncategorized rows get the keyword rules in the background.
+  useEffect(() => {
+    fetch('/api/transactions/recategorize', { method: 'POST' })
+      .then(r => r.json())
+      .then(d => { if (d.ok && d.updated > 0) { load(true); onChanged(); } })
+      .catch(() => {});
+  }, []);
+
   async function assign(tx: any, category: string) {
     setBusy(tx.id); setMsg('');
     const res = await fetch('/api/transactions/review', {
@@ -40,7 +48,7 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
 
   async function reapply() {
     setBusy('all'); setMsg('');
-    const res = await fetch('/api/transactions/recategorize', { method: 'POST' });
+    const res = await fetch('/api/transactions/recategorize?scope=all', { method: 'POST' });
     const d = await res.json();
     setBusy(null);
     setMsg(d.ok ? `Re-applied categories: ${d.updated} transactions changed` : 'Could not re-apply categories');

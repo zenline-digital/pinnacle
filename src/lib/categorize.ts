@@ -46,7 +46,7 @@ const CATEGORY_RULES: Array<{ pattern: RegExp; category: CategoryName; isFixed?:
   { pattern: /CELLAR|LIQUOR|\bWINE\b|\bBEER\b|\bBOOZE\b|\bSPIRITS\b/i, category: 'Liquor' },
   { pattern: /\bPARKING\b|\bPARKIN\b|\bMAWQIF\b|\bSALIK\b/i, category: 'Parking' },
   { pattern: /HYPERMA|SUPERMA|HPMKT|GROCER|VEG|FRUIT|FLOUR\s*MILL|DAYTO\s?DAY|\bMARKET\b|\bNESTO\b|\bLULU\b|CARREFOUR|SPINNEYS/i, category: 'Groceries' },
-  { pattern: /REST(?=\s|$)|RESTO\b|RESTAURANT|RES(?=\s|$)|CAFE|CAFÉ|CAFETERIA|MCDONALD|DUNKIN|\bKFC\b|BURGER|PIZZA|SHAWARMA|FILFIL|SAUCE FRIES/i, category: 'Dining & Restaurants' },
+  { pattern: /REST(?=\s|$)|RESTAU|RESTO\b|RESTAURANT|RES(?=\s|$)|CAFE|CAFÉ|CAFETERIA|MCDONALD|DUNKIN|\bKFC\b|BURGER|PIZZA|SHAWARMA|FILFIL|SAUCE FRIES/i, category: 'Dining & Restaurants' },
   { pattern: /PRIME SUBSCRI|APPLE\.COM|ITUNES/i, category: 'Subscription', isFixed: true },
   { pattern: /^INTEREST\b|FINANCE DEPART/i, category: 'Bank Charges' },
   { pattern: /AQUARIUM/i, category: 'Entertainment' },

@@ -1,11 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { getSession } from '@/lib/auth';
 import { categorizeTransaction } from '@/lib/categorize';
 import { loadRules, ruleFor } from '@/lib/rules';
-export async function POST() {
+export async function POST(req: NextRequest) {
   if (!await getSession()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const txs = await sql`SELECT id,description,type FROM transactions`;
+  // Default: only rows still marked Uncategorized (keeps manual choices). ?scope=all re-checks everything.
+  const scope = new URL(req.url).searchParams.get('scope');
+  const txs = scope === 'all'
+    ? await sql`SELECT id,description,type FROM transactions`
+    : await sql`SELECT id,description,type FROM transactions WHERE category='Uncategorized'`;
   const rules = await loadRules();
   let updated = 0;
   for (const tx of txs.rows) {
