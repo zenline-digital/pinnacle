@@ -49,6 +49,7 @@ function AccountsContent() {
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState<any>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [pickedNames, setPickedNames] = useState<string[]>([]);
 
   const [form, setForm] = useState({
     name: '', bank_name: '', account_number: '', account_type: 'current',
@@ -220,7 +221,7 @@ function AccountsContent() {
                 </div>
                 <div className="flex gap-2 shrink-0">
                   <button
-                    onClick={() => { setShowUploadModal(acc.id); setUploadResult(null); if (fileRef.current) fileRef.current.value = ''; }}
+                    onClick={() => { setShowUploadModal(acc.id); setUploadResult(null); setPickedNames([]); if (fileRef.current) fileRef.current.value = ''; }}
                     className="text-xs px-3 py-1.5 rounded-lg transition-colors"
                     style={{ background: 'rgba(201,168,76,0.12)', color: '#c9a84c' }}
                   >
@@ -320,7 +321,14 @@ function AccountsContent() {
             </p>
             <div>
               <label>Select File (PDF or CSV)</label>
-              <input ref={fileRef} type="file" accept=".pdf,.csv" multiple />
+              <input ref={fileRef} type="file" accept=".pdf,.csv" multiple className="hidden"
+                     onChange={e => setPickedNames(Array.from(e.target.files ?? []).map(f => f.name))} />
+              <button type="button" onClick={() => fileRef.current?.click()} className="btn-ghost w-full text-sm">
+                Choose file(s)
+              </button>
+              <p className="text-xs mt-2 break-all" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                {pickedNames.length ? pickedNames.join(', ') : 'No file chosen'}
+              </p>
             </div>
             {uploadResult && (
               <div className={`p-3 rounded-xl text-sm ${uploadResult.ok ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
