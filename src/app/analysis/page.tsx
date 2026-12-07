@@ -14,8 +14,8 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
-  function load() {
-    setLoading(true);
+  function load(silent = false) {
+    if (!silent) setLoading(true);
     fetch(`/api/transactions/review?category=Uncategorized${month ? `&month=${month}` : ''}`)
       .then(r => r.json())
       .then(d => { setRows(d.transactions || []); setCats((d.categories || []).filter((c: string) => c !== 'Uncategorized')); })
@@ -33,7 +33,18 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
     setBusy(null);
     if (!d.ok) { setMsg(d.error || 'Could not save'); return; }
     setMsg(`Saved "${category}"${d.updated > 1 ? ` for ${d.updated} transactions` : ''}`);
-    load();
+    setRows(r => r.filter(x => x.id !== tx.id));
+    load(true);
+    onChanged();
+  }
+
+  async function reapply() {
+    setBusy('all'); setMsg('');
+    const res = await fetch('/api/transactions/recategorize', { method: 'POST' });
+    const d = await res.json();
+    setBusy(null);
+    setMsg(d.ok ? `Re-applied categories: ${d.updated} transactions changed` : 'Could not re-apply categories');
+    load(true);
     onChanged();
   }
 
@@ -52,6 +63,9 @@ function UncategorizedReview({ month, onChanged }: { month: string; onChanged: (
           <input type="checkbox" checked={similar} onChange={e => setSimilar(e.target.checked)} />
           Apply to similar transactions
         </label>
+        <button onClick={reapply} disabled={busy === 'all'} className="text-xs px-3 py-1.5 rounded-lg" style={{ background: 'rgba(201,168,76,0.15)', color: '#c9a84c' }}>
+          Re-apply to all
+        </button>
       </div>
       {msg && <p className="text-xs mb-3" style={{ color: '#22c55e' }}>{msg}</p>}
       {loading ? (
@@ -100,7 +114,16 @@ function AnalysisContent() {
       .then(r => r.json())
       .then(d => { setData(d); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [months, month, reloadKey]);
+  }, [months, month]);
+
+  // Background refresh after a category save: no loading screen, the page stays as it is.
+  useEffect(() => {
+    if (reloadKey === 0) return;
+    fetch(`/api/transactions/analysis?months=${months}${month ? `&month=${month}` : ''}`)
+      .then(r => r.json())
+      .then(d => setData(d))
+      .catch(() => {});
+  }, [reloadKey]);
 
   const monthlyChartData = (data?.monthly || []).slice().reverse().map((m: any) => ({
     month: m.month?.slice(5), // MM
