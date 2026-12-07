@@ -108,7 +108,7 @@ function CalendarContent() {
         </div>
 
         {/* Summary */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
           <div className="card p-4">
             <p className="text-xs mb-1" style={{ color: 'rgba(255,255,255,0.4)' }}>Total Pending</p>
             <p className="font-display font-bold text-xl text-red-400">{format(totalPending)}</p>

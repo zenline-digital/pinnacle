@@ -52,7 +52,7 @@ function StatementsInner() {
 
   return (
     <AppShell currency={currency} onCurrencyChange={setCurrency}>
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-4 md:p-6 max-w-6xl mx-auto">
         <h1 className="text-2xl font-semibold text-white mb-1">Statements</h1>
         <p className="text-sm text-white/50 mb-6">Each uploaded statement, its transactions, and the original file.</p>
 

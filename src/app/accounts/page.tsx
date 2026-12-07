@@ -278,7 +278,7 @@ function AccountsContent() {
               </div>
             </div>
             {form.account_type === 'credit_card' && (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label>Credit Limit (AED)</label>
                   <input type="number" value={form.credit_limit} onChange={e => setForm(f => ({ ...f, credit_limit: e.target.value }))} placeholder="5000" />

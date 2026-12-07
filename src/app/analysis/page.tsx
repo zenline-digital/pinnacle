@@ -164,7 +164,7 @@ function AnalysisContent() {
 
   return (
     <AppShell currency={currency} onCurrencyChange={setCurrency}>
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-4 md:p-6 max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
           <div>
             <h1 className="font-display text-2xl font-bold">Expense Analysis</h1>

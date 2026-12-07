@@ -54,7 +54,7 @@ function CategoriesContent() {
 
   return (
     <AppShell currency={currency} onCurrencyChange={setCurrency}>
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-4 md:p-6 max-w-6xl mx-auto">
         <h1 className="font-display text-2xl font-bold">Categories</h1>
         <p className="text-sm mt-1 mb-6" style={{ color: 'rgba(255,255,255,0.4)' }}>
           Check and change the category of any transaction. Changes save straight away.

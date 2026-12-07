@@ -60,7 +60,7 @@ function TransactionsContent() {
 
   return (
     <AppShell currency={currency} onCurrencyChange={setCurrency}>
-      <div className="p-6 max-w-6xl mx-auto">
+      <div className="p-4 md:p-6 max-w-6xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="font-display text-2xl font-bold">Transactions</h1>
@@ -110,7 +110,7 @@ function TransactionsContent() {
           </div>
         ) : (
           <>
-            <div className="card overflow-hidden">
+            <div className="card overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.4)' }}>

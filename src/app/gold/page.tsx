@@ -211,7 +211,7 @@ function GoldContent() {
         {data && (
           <div className="card p-4">
             <p className="text-xs tracking-widest uppercase mb-3" style={{ color: 'rgba(255,255,255,0.4)' }}>Consensus</p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[{ label: 'Buy', count: data.buy, color: '#22c55e' }, { label: 'Neutral', count: data.neutral, color: '#f59e0b' }, { label: 'Sell', count: data.sell, color: '#ef4444' }].map(v => (
                 <div key={v.label} className="text-center rounded-xl py-3" style={{ background: 'rgba(255,255,255,0.04)' }}>
                   <p className="text-2xl font-black" style={{ color: v.color }}>{v.count}</p>
