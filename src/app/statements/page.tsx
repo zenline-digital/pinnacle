@@ -28,6 +28,7 @@ function StatementsInner() {
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [bankFilter, setBankFilter] = useState('');
 
   function togglePick(id: string) {
     setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
@@ -64,6 +65,9 @@ function StatementsInner() {
       .finally(() => setDetailLoading(false));
   }, [selected]);
 
+  const banks = Array.from(new Set(list.map(x => x.bank_name).filter(Boolean))).sort();
+  const visible = bankFilter ? list.filter(x => x.bank_name === bankFilter) : list;
+
   const txs = detail?.transactions ?? [];
   const money_in = txs.filter(t => t.type === 'credit').reduce((s, t) => s + Number(t.amount), 0);
   const money_out = txs.filter(t => t.type !== 'credit').reduce((s, t) => s + Number(t.amount), 0);
@@ -81,19 +85,28 @@ function StatementsInner() {
           list.length === 0 ? <p className="text-white/50">No statements yet. Upload one from the Accounts page.</p> :
           <>
             <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-              <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
-                <input type="checkbox" className="w-4 h-4"
-                  checked={picked.length === list.length}
-                  onChange={e => setPicked(e.target.checked ? list.map(x => x.id) : [])} />
-                Select all ({list.length})
-              </label>
+              <div className="flex items-center gap-4 flex-wrap">
+                <select value={bankFilter}
+                  onChange={e => { setBankFilter(e.target.value); setPicked([]); }}
+                  className="w-auto text-sm py-1.5 px-3"
+                  style={{ background: '#1a1a28', color: 'rgba(255,255,255,0.85)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8 }}>
+                  <option value="">All banks</option>
+                  {banks.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+                <label className="flex items-center gap-2 text-sm text-white/70 cursor-pointer">
+                  <input type="checkbox" className="w-4 h-4"
+                    checked={visible.length > 0 && visible.every(x => picked.includes(x.id))}
+                    onChange={e => setPicked(e.target.checked ? visible.map(x => x.id) : [])} />
+                  Select all ({visible.length})
+                </label>
+              </div>
               <button onClick={deleteSelected} disabled={!picked.length || deleting}
                 className="rounded-lg px-3 py-2 text-sm font-medium bg-red-500/15 text-red-300 border border-red-500/30 disabled:opacity-40 disabled:cursor-not-allowed">
                 {deleting ? 'Deleting…' : `Delete selected (${picked.length})`}
               </button>
             </div>
             <div className="space-y-2">
-              {list.map(s => (
+              {visible.map(s => (
                 <div key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
                   <input type="checkbox" className="w-4 h-4 shrink-0" aria-label={`Select ${s.file_name}`}
                     checked={picked.includes(s.id)} onChange={() => togglePick(s.id)} />
