@@ -94,11 +94,11 @@ function StatementsInner() {
             </div>
             <div className="space-y-2">
               {list.map(s => (
-                <div key={s.id} className="flex items-center gap-3">
+                <div key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
                   <input type="checkbox" className="w-4 h-4 shrink-0" aria-label={`Select ${s.file_name}`}
                     checked={picked.includes(s.id)} onChange={() => togglePick(s.id)} />
                   <button onClick={() => setSelected(s.id)}
-                    className="flex-1 min-w-0 text-left rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 flex items-center justify-between gap-4">
+                    className="w-full min-w-0 text-left rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="inline-block w-2.5 h-2.5 rounded-full shrink-0" style={{ background: s.account_color }} />
