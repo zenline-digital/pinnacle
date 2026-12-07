@@ -321,11 +321,12 @@ function AccountsContent() {
             </p>
             <div>
               <label>Select File (PDF or CSV)</label>
-              <input ref={fileRef} type="file" accept=".pdf,.csv" multiple className="hidden"
-                     onChange={e => setPickedNames(Array.from(e.target.files ?? []).map(f => f.name))} />
-              <button type="button" onClick={() => fileRef.current?.click()} className="btn-ghost w-full text-sm">
-                Choose file(s)
-              </button>
+              <div className="relative">
+                <div className="btn-ghost w-full text-sm text-center pointer-events-none">Choose file(s)</div>
+                <input ref={fileRef} type="file" accept=".pdf,.csv" multiple
+                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                       onChange={e => setPickedNames(Array.from(e.target.files ?? []).map(f => f.name))} />
+              </div>
               <p className="text-xs mt-2 break-all" style={{ color: 'rgba(255,255,255,0.5)' }}>
                 {pickedNames.length ? pickedNames.join(', ') : 'No file chosen'}
               </p>
