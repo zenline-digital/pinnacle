@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
 import { getSession } from '@/lib/auth';
 import { parseCSVStatement, parsePDFBankStatement, detectBankFromStatement } from '@/lib/parsers';
+import { insertTransactionsBatched } from '@/lib/batchInsert';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
@@ -119,7 +120,17 @@ export async function POST(req: NextRequest) {
     if (dateFrom&&dateTo) { const ex=await sql`SELECT date::text,amount,type,LEFT(LOWER(description),40) as desc_fp FROM transactions WHERE account_id=${accountId} AND date BETWEEN ${dateFrom}::date AND ${dateTo}::date`; ex.rows.forEach((r:any)=>existingSet.add(`${r.date?.toString().substring(0,10)}|${r.amount}|${r.type}|${r.desc_fp}`)); }
     const newTxs=transactions.filter((tx:any)=>!existingSet.has(`${tx.date}|${tx.amount}|${tx.type}|${(tx.description||'').substring(0,40).toLowerCase()}`));
     const skipped=transactions.length-newTxs.length; let inserted=0;
-    for (const tx of newTxs) { try { await sql`INSERT INTO transactions (account_id,statement_id,date,description,raw_description,amount,type,category,is_fixed,reference) VALUES (${accountId},${statementId},${tx.date},${(tx.description||'').substring(0,300)},${(tx.raw_description||tx.description||'').substring(0,300)},${tx.amount},${tx.type},${tx.category},${tx.is_fixed},${(tx.reference||'').substring(0,100)})`; inserted++; } catch {} }
+    const rowsToInsert = newTxs.map((tx: any) => ({
+      date: tx.date,
+      description: (tx.description || '').substring(0, 300),
+      raw_description: (tx.raw_description || tx.description || '').substring(0, 300),
+      amount: tx.amount,
+      type: tx.type || 'debit',
+      category: tx.category || 'Uncategorized',
+      is_fixed: tx.is_fixed ?? false,
+      reference: (tx.reference || '').substring(0, 100),
+    }));
+    inserted = await insertTransactionsBatched(accountId, statementId, rowsToInsert);
     await sql`UPDATE bank_statements SET parsed_status=${inserted===0&&skipped>0?'duplicate':'done'},transaction_count=${inserted} WHERE id=${statementId}`;
     return NextResponse.json({ok:true,statement_id:statementId,account_id:accountId,bank_detected:detectedInfo.bank_name,date_range:dateFrom&&dateTo?`${dateFrom} to ${dateTo}`:null,parsed:transactions.length,inserted,skipped});
   } catch (err: any) { return NextResponse.json({ok:false,error:err.message||'Error'},{status:500}); }
