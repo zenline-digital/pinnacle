@@ -20,6 +20,7 @@ async function loadPDFJS(): Promise<any> {
 import { useState, useEffect, useRef } from 'react';
 import AppShell from '@/components/layout/AppShell';
 import { CurrencyProvider, useCurrency } from '@/components/CurrencyProvider';
+import { extractPDFText, toBase64 } from '@/components/SmartUpload';
 
 const BANK_COLORS: Record<string, string> = {
   'DIB': '#00843D',
@@ -110,12 +111,22 @@ function AccountsContent() {
     setUploadResult(null);
 
     try {
-      // Send all files as binary - server uses pdftotext for accurate parsing
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('account_id', accountId);
-      fd.append('bank_name', bankName);
-      const res = await fetch('/api/statements', { method: 'POST', body: fd });
+      let res: Response;
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('account_id', accountId);
+        fd.append('bank_name', bankName);
+        res = await fetch('/api/statements', { method: 'POST', body: fd });
+      } else {
+        const pdfText = await extractPDFText(file);
+        if (!pdfText || pdfText.trim().length < 50) throw new Error('Could not read PDF. Only digital bank statements are supported.');
+        res = await fetch('/api/statements', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pdf_text: pdfText, file_name: file.name, file_size: file.size, account_id: accountId, bank_name: bankName, file_base64: await toBase64(file) }),
+        });
+      }
       const data = await res.json();
       setUploadResult(data);
       if (data.ok) loadAccounts();

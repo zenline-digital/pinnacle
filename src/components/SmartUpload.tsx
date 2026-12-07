@@ -25,7 +25,7 @@ async function loadPDFJS(): Promise<any> {
   });
 }
 
-async function extractPDFText(file: File): Promise<string> {
+export async function extractPDFText(file: File): Promise<string> {
   const pdfjsLib = await loadPDFJS();
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -206,7 +206,7 @@ export default function SmartUpload({ onSuccess, buttonLabel = '+ Upload Stateme
   );
 }
 
-async function toBase64(file: File): Promise<string> {
+export async function toBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
