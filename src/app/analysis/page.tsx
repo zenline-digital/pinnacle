@@ -6,19 +6,101 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pi
 
 const COLORS = ['#c9a84c','#ef4444','#22c55e','#3b82f6','#8b5cf6','#f59e0b','#06b6d4','#ec4899','#84cc16'];
 
+function UncategorizedReview({ month, onChanged }: { month: string; onChanged: () => void }) {
+  const [rows, setRows] = useState<any[]>([]);
+  const [cats, setCats] = useState<string[]>([]);
+  const [similar, setSimilar] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  function load() {
+    setLoading(true);
+    fetch(`/api/transactions/review?category=Uncategorized${month ? `&month=${month}` : ''}`)
+      .then(r => r.json())
+      .then(d => { setRows(d.transactions || []); setCats((d.categories || []).filter((c: string) => c !== 'Uncategorized')); })
+      .finally(() => setLoading(false));
+  }
+  useEffect(() => { load(); }, [month]);
+
+  async function assign(tx: any, category: string) {
+    setBusy(tx.id); setMsg('');
+    const res = await fetch('/api/transactions/review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ transaction_id: tx.id, category, apply_to_similar: similar }),
+    });
+    const d = await res.json();
+    setBusy(null);
+    if (!d.ok) { setMsg(d.error || 'Could not save'); return; }
+    setMsg(`Saved "${category}"${d.updated > 1 ? ` for ${d.updated} transactions` : ''}`);
+    load();
+    onChanged();
+  }
+
+  const selectStyle = { background: '#1a1a28', color: 'rgba(255,255,255,0.85)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '4px 8px', fontSize: 12 };
+
+  return (
+    <div className="card p-5 mb-4">
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+        <div>
+          <h2 className="font-display font-semibold">Uncategorized transactions</h2>
+          <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            Choose the real category. With "apply to similar" on, the same merchant is updated now and in future uploads.
+          </p>
+        </div>
+        <label className="text-xs flex items-center gap-2" style={{ color: 'rgba(255,255,255,0.6)' }}>
+          <input type="checkbox" checked={similar} onChange={e => setSimilar(e.target.checked)} />
+          Apply to similar transactions
+        </label>
+      </div>
+      {msg && <p className="text-xs mb-3" style={{ color: '#22c55e' }}>{msg}</p>}
+      {loading ? (
+        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>Nothing uncategorized{month ? ` in ${month}` : ''}.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <tbody>
+              {rows.map(tx => (
+                <tr key={tx.id} className="border-t" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
+                  <td className="py-2 pr-3 whitespace-nowrap text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>{tx.date}</td>
+                  <td className="py-2 pr-3" style={{ color: 'rgba(255,255,255,0.85)' }}>{tx.description}</td>
+                  <td className="py-2 pr-3 text-right whitespace-nowrap" style={{ color: tx.type === 'credit' ? '#22c55e' : '#fff' }}>
+                    {tx.type === 'credit' ? '+' : '−'}{Number(tx.amount).toFixed(2)}
+                  </td>
+                  <td className="py-2 text-right">
+                    <select disabled={busy === tx.id} defaultValue="" style={selectStyle}
+                      onChange={e => { if (e.target.value) assign(tx, e.target.value); }}>
+                      <option value="">Choose category…</option>
+                      {cats.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AnalysisContent() {
   const { format, currency, setCurrency } = useCurrency();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [months, setMonths] = useState(6);
+  const [month, setMonth] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/transactions/analysis?months=${months}`)
+    fetch(`/api/transactions/analysis?months=${months}${month ? `&month=${month}` : ''}`)
       .then(r => r.json())
       .then(d => { setData(d); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [months]);
+  }, [months, month, reloadKey]);
 
   const monthlyChartData = (data?.monthly || []).slice().reverse().map((m: any) => ({
     month: m.month?.slice(5), // MM
@@ -49,6 +131,10 @@ function AnalysisContent() {
             <p className="text-sm mt-1" style={{ color: 'rgba(255,255,255,0.4)' }}>Your spending patterns and trends</p>
           </div>
           <div className="flex gap-2">
+            <select value={month} onChange={e => setMonth(e.target.value)} className="text-sm px-3 py-2 rounded-xl" style={{ background: '#1a1a28', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
+              <option value="">Last 3 months</option>
+              {(data?.monthly || []).map((m: any) => <option key={m.month} value={m.month}>{m.month}</option>)}
+            </select>
             {[3, 6, 12].map(m => (
               <button key={m} onClick={() => setMonths(m)}
                 className="text-sm px-4 py-2 rounded-xl transition-all"
@@ -153,6 +239,8 @@ function AnalysisContent() {
                 )}
               </div>
             </div>
+
+            <UncategorizedReview month={month} onChanged={() => setReloadKey(k => k + 1)} />
 
             {/* Top expenses table */}
             <div className="card p-5">

@@ -3,6 +3,7 @@ import { sql } from '@vercel/postgres';
 import { getSession } from '@/lib/auth';
 import { parseCSVStatement, parsePDFBankStatement, detectBankFromStatement } from '@/lib/parsers';
 import { insertTransactionsBatched } from '@/lib/batchInsert';
+import { loadRules, ruleFor } from '@/lib/rules';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
@@ -122,14 +123,15 @@ export async function POST(req: NextRequest) {
     if (dateFrom&&dateTo) { const ex=await sql`SELECT date::text,amount,type,LEFT(LOWER(description),40) as desc_fp FROM transactions WHERE account_id=${accountId} AND date BETWEEN ${dateFrom}::date AND ${dateTo}::date`; ex.rows.forEach((r:any)=>existingSet.add(`${r.date?.toString().substring(0,10)}|${r.amount}|${r.type}|${r.desc_fp}`)); }
     const newTxs=transactions.filter((tx:any)=>!existingSet.has(`${tx.date}|${tx.amount}|${tx.type}|${(tx.description||'').substring(0,40).toLowerCase()}`));
     const skipped=transactions.length-newTxs.length; let inserted=0;
+    const rules = await loadRules();
     const rowsToInsert = newTxs.map((tx: any) => ({
       date: tx.date,
       description: (tx.description || '').substring(0, 300),
       raw_description: (tx.raw_description || tx.description || '').substring(0, 300),
       amount: tx.amount,
       type: tx.type || 'debit',
-      category: tx.category || 'Uncategorized',
-      is_fixed: tx.is_fixed ?? false,
+      category: ruleFor(rules, tx.description)?.category ?? (tx.category || 'Uncategorized'),
+      is_fixed: ruleFor(rules, tx.description)?.is_fixed ?? (tx.is_fixed ?? false),
       reference: (tx.reference || '').substring(0, 100),
     }));
     inserted = await insertTransactionsBatched(accountId, statementId, rowsToInsert);
